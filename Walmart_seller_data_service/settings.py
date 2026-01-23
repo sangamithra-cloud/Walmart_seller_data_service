@@ -30,6 +30,8 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 DEBUG = os.getenv("DEBUG", "False") == "True"
 WALMART_CLIENT_ID = os.getenv("WALMART_CLIENT_ID")
 WALMART_CLIENT_SECRET = os.getenv("WALMART_CLIENT_SECRET")
+TOKEN_URL=os.getenv("TOKEN_URL")
+BASE_URL=os.getenv("BASE_URL")
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '*').split(',')
 

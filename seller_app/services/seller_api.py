@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 client_id = settings.WALMART_CLIENT_ID
 client_secret = settings.WALMART_CLIENT_SECRET
-TOKEN_URL = "https://marketplace.walmartapis.com/v3/token"
+TOKEN_URL = settings.TOKEN_URL
 
 
 _token_cache = {

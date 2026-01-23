@@ -6,8 +6,10 @@ import json
 from django.utils import timezone
 from seller_app.services.seller_api import get_access_token
 from seller_app.models import  Order,OrderItem,Item,InventoryItem,Carrier,ReturnOrder
+from django.utils.dateparse import parse_datetime
+from django.conf import settings
 
-BASE_URL="https://marketplace.walmartapis.com/v3"
+BASE_URL=settings.BASE_URL
 
 
 def get_walmart_headers():
@@ -303,7 +305,7 @@ def fetch_carriers():
             }
         )
    
-from django.utils.dateparse import parse_datetime
+
 
 def fetch_returns():
     url = f"{BASE_URL}/returns"
