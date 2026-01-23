@@ -1,11 +1,12 @@
 import uuid
 import requests
+from decimal import Decimal
 from datetime import datetime
 import json
 from django.utils import timezone
 from seller_app.services.seller_api import get_access_token
-from seller_app.models import Seller, Order
-# OrderItem, Item, InventoryItem, ReturnOrder, ReturnOrderLine, Carrier
+from seller_app.models import  Order,OrderItem,Item,InventoryItem,Carrier,ReturnOrder
+
 BASE_URL="https://marketplace.walmartapis.com/v3"
 
 
@@ -31,8 +32,8 @@ def fetch_orders():
     headers = get_walmart_headers()
 
     response = requests.get(url, headers=headers)
-    print("RAW RESPONSE")
-    print(response.text)
+    # print("RAW RESPONSE")
+    # print(response.text)
 
     # Parse JSON safely
     try:
@@ -46,6 +47,7 @@ def fetch_orders():
 
     orders_list = data.get("list", {}).get("elements", {}).get("order", [])
     print("Orders received:", len(orders_list))
+
 
     for order_json in orders_list:
         # Some APIs return stringified JSON inside JSON; handle that
@@ -94,6 +96,254 @@ def fetch_orders():
                 "raw_data": order_json
             }
         )
-
     print(f"Fetched and stored {len(orders_list)} orders")
+    print("\n" + "="*40)
+    print("PURCHASE ORDER IDS ONLY")
+    print("="*40)
+        
+    purchase_ids = []
+        
+    for order_json in orders_list:
+            purchase_order_id = order_json.get("purchaseOrderId")
+            if purchase_order_id:
+                purchase_ids.append(purchase_order_id)
+        
+    for pid in purchase_ids:
+            print(pid)
+        
+    print("="*40 + "\n")
+        
+    return purchase_ids
+        
+
+    
+
+def fetch_order_item(purchaseOrderId):
+        
+        url = f"{BASE_URL}/orders/{purchaseOrderId}"
+        headers = get_walmart_headers()
+        response = requests.get(url, headers=headers)
+        print("RAW RESPONSE")
+        print(response.text)
+   
+         
+        try:
+            data = response.json()
+        except ValueError:
+           try:
+              data = json.loads(response.text)
+           except json.JSONDecodeError:
+              print("Response is not valid JSON")
+              return
+           
+        try:
+             order = Order.objects.get(purchase_order_id=purchaseOrderId)
+        except Order.DoesNotExist:
+             print("Order not found in DB")
+             return
+        order_lines = data.get("orderLines", {}).get("orderLine", [])
+
+        for line in order_lines:
+            item = line.get("item", {})
+            charges = line.get("charges")
+            order_line_quantity = line.get("orderLineQuantity", {}).get("amount", 1)
+
+            OrderItem.objects.update_or_create(
+                order=order,
+                line_number=line.get("lineNumber"),
+                defaults={
+                    "sku": item.get("sku"),
+                    "product_name": item.get("productName"),
+                    "condition": item.get("condition"),
+                    "quantity": int(order_line_quantity),
+                    "unit_of_measurement": line.get("orderLineQuantity", {}).get("unitOfMeasurement"),
+                    "price": Decimal(charges["charge"][0]["chargeAmount"]["amount"]) if charges else None,
+                    "refund": line.get("refund"),
+                    "fulfillment": line.get("fulfillment"),
+                    "order_line_statuses": line.get("orderLineStatuses"),
+                    "charges": charges,
+                    "raw_data": line
+                }
+            )
+
+
+def fetch_items():
+    url = f"{BASE_URL}/items"
+    headers = get_walmart_headers()
+
+    response = requests.get(url, headers=headers)
+
+    try:
+        data = response.json()
+    except ValueError:
+        try:
+            data = json.loads(response.text)
+        except json.JSONDecodeError:
+            print("Response is not valid JSON")
+            return
+
+    items_list = data.get("ItemResponse", [])
+
+    print("Items received:", len(items_list))
+
+    for item_json in items_list:
+
+       
+        if isinstance(item_json, str):
+            try:
+                item_json = json.loads(item_json)
+            except json.JSONDecodeError:
+                continue
+
+        sku = item_json.get("sku")
+        if not sku:
+            continue
+
+        # Walmart price structure
+        price_data = item_json.get("price", {})
+        price_amount = price_data.get("amount")
+        currency = price_data.get("currency")
+
+        Item.objects.update_or_create(
+            sku=sku,
+            defaults={
+                "product_name": item_json.get("productName"),
+                "condition": item_json.get("condition"),
+                "availability": item_json.get("availability"),
+                "wpid": item_json.get("wpid"),
+                "upc": item_json.get("upc"),
+                "gtin": item_json.get("gtin"),
+                "product_type": item_json.get("productType"),
+                "price": Decimal(str(price_amount)) if price_amount else None,
+                "currency": currency,
+                "published_status": item_json.get("publishedStatus"),
+                "unpublished_reasons": item_json.get("unpublishedReasons"),
+                "shelf": item_json.get("shelf"),
+                "lifecycle_status": item_json.get("lifecycleStatus"),
+                "raw_data": item_json,
+            }
+        )
+
+    print(f"Fetched and stored {len(items_list)} items")
+    return items_list
+
+
+def fetch_inventory():
+
+
+    url = f"{BASE_URL}/wfs/inventory"
+    headers = get_walmart_headers()
+
+    response = requests.get(url, headers=headers)
+
+    try:
+        data = response.json()
+    except ValueError:
+        try:
+            data = json.loads(response.text)
+        except json.JSONDecodeError:
+            print("Response is not valid JSON")
+            return
+    inventory_list = data.get("payload", {}).get("inventory", [])
+
+    print("Inventory records received:", len(inventory_list))
+
+    for inv_json in inventory_list:
+
+        item_info = inv_json.get("itemInformation", {})
+        inventory_data = inv_json.get("inventoryData", {})
+
+        sku = item_info.get("sku")
+        if not sku:
+            continue
+
+        InventoryItem.objects.update_or_create(
+          
+            sku=sku,
+            defaults={
+                "item_name": item_info.get("itemName"),
+                "brand": item_info.get("brand"),
+                "stock_status": inventory_data.get("stockStatus"),
+                "available_units": inventory_data.get("availableUnits", 0),
+                "reserved_units": inventory_data.get("reservedUnits", 0),
+                "inbound_units": inventory_data.get("inboundUnits", 0),
+                "raw_data": inv_json
+            }
+        )
+
+    print("Inventory saved successfully")
+
+
+def fetch_carriers():
+    url = f"{BASE_URL}/shipping/labels/carriers"
+    headers = get_walmart_headers()
+    
+    response = requests.get(url, headers=headers)
+    print("RAW RESPONSE")
+    print(response.text)
+   
+    try:
+        data = response.json()
+    except ValueError:
+        try:
+            data = json.loads(response.text)
+        except json.JSONDecodeError:
+            print("Response is not valid JSON")
+            return
+    carriers_data = response.json().get("carriers", [])
+
+    for carrier_json in carriers_data:
+        Carrier.objects.update_or_create(
+            carrier_id=carrier_json.get("carrierId"),
+            defaults={
+                "short_name": carrier_json.get("shortName"),
+                "carrier_name": carrier_json.get("carrierName"),
+                "is_byoa_enabled": carrier_json.get("isByoaEnabled", False),
+                "raw_data": carrier_json
+            }
+        )
+   
+from django.utils.dateparse import parse_datetime
+
+def fetch_returns():
+    url = f"{BASE_URL}/returns"
+    headers = get_walmart_headers()
+    
+    response = requests.get(url, headers=headers)
+    print("RAW RESPONSE")
+    print(response.text)
+   
+    try:
+        data = response.json()
+    except ValueError:
+        try:
+            data = json.loads(response.text)
+        except json.JSONDecodeError:
+            print("Response is not valid JSON")
+            return
+    returns_data = data.get("returnOrders", [])
+
+    for return_json in returns_data:
+
+        ReturnOrder.objects.update_or_create(
+            return_order_id=return_json.get("returnOrderId"),
+            defaults={
+                "customer_email": return_json.get("customerEmailId"),
+                "customer_first_name": return_json.get("customerName", {}).get("firstName"),
+                "customer_last_name": return_json.get("customerName", {}).get("lastName"),
+                "customer_order_id": return_json.get("customerOrderId"),
+                "return_order_date": parse_datetime(return_json.get("returnOrderDate")),
+                "return_by_date": parse_datetime(return_json.get("returnByDate")) if return_json.get("returnByDate") else None,
+                "refund_mode": return_json.get("refundMode"),
+                "total_refund_amount": return_json.get("totalRefundAmount", {}).get("currencyAmount"),
+                "currency": return_json.get("totalRefundAmount", {}).get("currencyUnit"),
+                "return_channel": return_json.get("returnChannel", {}).get("channelName"),
+                "raw_data": return_json  
+            }
+        )
+
+    print(f"Fetched and stored {len(returns_data)} returns")
+
+
+
 

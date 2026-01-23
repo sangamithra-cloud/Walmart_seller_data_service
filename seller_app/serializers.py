@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Seller, Order, OrderItem, InventoryItem, Item,ReturnOrder, ReturnOrderLine, Carrier
+from .models import Seller, Order, OrderItem, InventoryItem, Item,ReturnOrder, Carrier
 
 
 class SellerSerializer(serializers.ModelSerializer):
@@ -37,24 +37,14 @@ class ItemSerializer(serializers.ModelSerializer):
 
 
 
-
-class ReturnOrderLineSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ReturnOrderLine
-        fields = '__all__'
-
-
-
-class ReturnOrderSerializer(serializers.ModelSerializer):
-    lines = ReturnOrderLineSerializer(many=True, read_only=True)  # nested lines
-
-    class Meta:
-        model = ReturnOrder
-        fields = '__all__'
-
-
-
 class CarrierSerializer(serializers.ModelSerializer):
     class Meta:
         model = Carrier
         fields = '__all__'
+
+        
+class ReturnOrderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReturnOrder
+        fields = '__all__'
+
