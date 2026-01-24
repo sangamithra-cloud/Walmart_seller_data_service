@@ -9,6 +9,8 @@ from seller_app.models import  Order,OrderItem,Item,InventoryItem,Carrier,Return
 from django.utils.dateparse import parse_datetime
 from django.conf import settings
 
+
+
 BASE_URL=settings.BASE_URL
 
 
@@ -179,13 +181,13 @@ def fetch_order_item(purchaseOrderId):
            try:
               data = json.loads(response.text)
            except json.JSONDecodeError:
-              print("Response is not valid JSON")
+            #   print("Response is not valid JSON")
               return
            
         try:
              order = Order.objects.get(purchase_order_id=purchaseOrderId)
         except Order.DoesNotExist:
-             print("Order not found in DB")
+            #  print("Order not found in DB")
              return
         order_lines = data.get("orderLines", {}).get("orderLine", [])
 
@@ -255,7 +257,7 @@ def fetch_items():
             try:
                 data = json.loads(response.text)
             except json.JSONDecodeError:
-                print("Response is not valid JSON")
+                # print("Response is not valid JSON")
                 return
     
         items_list = data.get("ItemResponse", [])
@@ -313,7 +315,7 @@ def fetch_items():
                  }
                )
 
-        print(f"Fetched and stored {len(items_list)} items")
+        # print(f"Fetched and stored {len(items_list)} items")
         return items_list
     
     except Exception as e:
@@ -341,7 +343,7 @@ def fetch_inventory():
               try:
                   data = json.loads(response.text)
               except json.JSONDecodeError:
-                  print("Response is not valid JSON")
+                #   print("Response is not valid JSON")
                   return
           inventory_list = data.get("payload", {}).get("inventory", [])
       
@@ -399,8 +401,8 @@ def fetch_carriers():
         if not headers :
                 return {"error": "Invalid headers"}
         response = requests.get(url, headers=headers)
-        print("RAW RESPONSE")
-        print(response.text)
+        # print("RAW RESPONSE")
+        # print(response.text)
     
         try:
             data = response.json()
@@ -408,7 +410,7 @@ def fetch_carriers():
             try:
                 data = json.loads(response.text)
             except json.JSONDecodeError:
-                print("Response is not valid JSON")
+                # print("Response is not valid JSON")
                 return
         carriers_data = data.get("carriers", [])
         if isinstance(carriers_data, dict):
@@ -452,8 +454,8 @@ def fetch_returns():
         if not headers :
                 return {"error": "Invalid headers"}
         response = requests.get(url, headers=headers)
-        print("RAW RESPONSE")
-        print(response.text)
+        # print("RAW RESPONSE")
+        # print(response.text)
     
         try:
             data = response.json()
@@ -461,7 +463,7 @@ def fetch_returns():
             try:
                 data = json.loads(response.text)
             except json.JSONDecodeError:
-                print("Response is not valid JSON")
+                # print("Response is not valid JSON")
                 return
         returns_data = data.get("returnOrders", [])
         if isinstance(returns_data, dict):
